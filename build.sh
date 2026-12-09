@@ -8,10 +8,14 @@ HERE="$PWD"
 apt-get update && apt-get install -y live-build imagemagick fonts-dejavu-core
 rm -rf work && mkdir work && cd work
 
+SPLASH_ARGS=""
+if [ "${LUMOS_SPLASH:-0}" = "1" ]; then SPLASH_ARGS="quiet splash"; fi
+
 lb config --distribution trixie --architectures amd64 \
   --binary-images iso-hybrid --debian-installer none \
   --archive-areas "main contrib non-free non-free-firmware" \
-  --bootappend-live "boot=live components quiet splash" \
+  --bootappend-live "boot=live components $SPLASH_ARGS" \
+  --bootloaders "syslinux,grub-efi" \
   --iso-volume LUMOSOS
 
 C=config/includes.chroot
@@ -36,6 +40,13 @@ $IM -size 600x600 radial-gradient:'#FFE9A8'-'#0D1230' \
   -gravity center -font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
   -pointsize 64 -fill '#0D1230' -annotate 0 'Lumos' \
   $C/usr/share/plymouth/themes/lumos/logo.png
+
+mkdir -p $C/usr/share/backgrounds
+$IM -size 1920x1080 gradient:'#0B2A5B'-'#3C8DFF' \
+  \( -size 1920x1080 xc:none -fill '#FFFFFF30' \
+     -draw 'roundrectangle 150,120 750,380 130,130' \
+     -draw 'roundrectangle 1150,560 1800,820 130,130' -blur 0x35 \) \
+  -composite $C/usr/share/backgrounds/lumos.png
 
 cat > $C/usr/share/plymouth/themes/lumos/lumos.plymouth <<'EOF'
 [Plymouth Theme]
@@ -93,11 +104,17 @@ cat > $X/xsettings.xml <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
-    <property name="ThemeName" type="string" value="Arc"/>
+    <property name="ThemeName" type="string" value="Arc-Dark"/>
     <property name="IconThemeName" type="string" value="Papirus"/>
   </property>
 </channel>
 EOF
+
+{ echo '<?xml version="1.0" encoding="UTF-8"?><channel name="xfce4-desktop" version="1.0"><property name="backdrop" type="empty"><property name="screen0" type="empty">'
+  for m in monitor0 monitorVirtual-1 monitorVGA-1 monitorHDMI-1 monitoreDP-1 monitorDP-1 monitorLVDS-1; do
+    echo "<property name=\"$m\" type=\"empty\"><property name=\"workspace0\" type=\"empty\"><property name=\"last-image\" type=\"string\" value=\"/usr/share/backgrounds/lumos.png\"/><property name=\"image-style\" type=\"int\" value=\"5\"/></property></property>"
+  done
+  echo '</property></property></channel>'; } > $X/xfce4-desktop.xml
 
 lb build
 mv live-image-amd64.hybrid.iso "$HERE/lumosos.iso"
